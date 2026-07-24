@@ -1,0 +1,17 @@
+{
+  "manifest_version": 3,
+  "name": "Article to Content",
+  "version": "1.0.0",
+  "description": "Generate Carousel/Reels script dari artikel yang sedang dibuka, pakai OpenAI-compatible API (OpenRouter dll).",
+  "action": {
+    "default_popup": "popup.html",
+    "default_title": "Article to Content"
+  },
+  "icons": {
+    "16": "icons/icon16.png",
+    "48": "icons/icon48.png",
+    "128": "icons/icon128.png"
+  },
+  "permissions": ["activeTab", "scripting", "storage"],
+  "host_permissions": ["<all_urls>"]
+}
