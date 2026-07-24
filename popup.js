@@ -5,6 +5,7 @@ const els = {
   formView: document.getElementById("formView"),
   historyView: document.getElementById("historyView"),
   historyList: document.getElementById("historyList"),
+  historyCount: document.getElementById("historyCount"),
   clearHistoryBtn: document.getElementById("clearHistoryBtn"),
   settingsView: document.getElementById("settingsView"),
   apiUrl: document.getElementById("apiUrl"),
@@ -137,6 +138,7 @@ function formatTimestamp(ts) {
 
 async function renderHistoryList() {
   const history = await getHistory();
+  els.historyCount.textContent = `Riwayat Generate (${history.length}/${HISTORY_MAX})`;
   els.historyList.innerHTML = "";
 
   if (history.length === 0) {
