@@ -12,6 +12,8 @@ const els = {
   apiKey: document.getElementById("apiKey"),
   apiModel: document.getElementById("apiModel"),
   saveSettingsBtn: document.getElementById("saveSettingsBtn"),
+  testConnectionBtn: document.getElementById("testConnectionBtn"),
+  testConnectionStatus: document.getElementById("testConnectionStatus"),
   cancelSettingsBtn: document.getElementById("cancelSettingsBtn"),
   formatTabs: document.getElementById("formatTabs"),
   generateBtn: document.getElementById("generateBtn"),
@@ -95,10 +97,41 @@ function saveSettings() {
 els.saveSettingsBtn.addEventListener("click", saveSettings);
 els.cancelSettingsBtn.addEventListener("click", () => setView("formView"));
 
+function setTestConnectionStatus(msg, color) {
+  els.testConnectionStatus.textContent = msg;
+  els.testConnectionStatus.style.color = color;
+  els.testConnectionStatus.classList.remove("hidden");
+}
+
+els.testConnectionBtn.addEventListener("click", async () => {
+  els.testConnectionBtn.disabled = true;
+  setTestConnectionStatus("Menguji koneksi...", "#666");
+  try {
+    const apiUrl = els.apiUrl.value.trim() || DEFAULTS.apiUrl;
+    const apiKey = els.apiKey.value.trim();
+    if (!apiKey) throw new Error("API key belum diisi.");
+
+    const modelsUrl = apiUrl.replace(/\/chat\/completions\/?$/, "/models");
+    const res = await fetch(modelsUrl, {
+      method: "GET",
+      headers: { Authorization: `Bearer ${apiKey}` },
+    });
+    if (!res.ok) {
+      const body = await res.text();
+      throw new Error(`${res.status} ${body.slice(0, 150)}`);
+    }
+    setTestConnectionStatus("✅ Terhubung", "#2e7d32");
+  } catch (err) {
+    setTestConnectionStatus(`❌ Gagal: ${err.message || err}`, "#c0392b");
+  } finally {
+    els.testConnectionBtn.disabled = false;
+  }
+});
+
 // ---------- History ----------
 
 const HISTORY_KEY = "generateHistory";
-const HISTORY_MAX = 30;
+const HISTORY_MAX = 20;
 
 function getHistory() {
   return new Promise((resolve) =>
@@ -136,6 +169,17 @@ function formatTimestamp(ts) {
   });
 }
 
+function formatRelativeTime(ts) {
+  const diffMin = Math.floor((Date.now() - ts) / 60000);
+  if (diffMin < 1) return "baru saja";
+  if (diffMin < 60) return `${diffMin} menit lalu`;
+  const diffHour = Math.floor(diffMin / 60);
+  if (diffHour < 24) return `${diffHour} jam lalu`;
+  const diffDay = Math.floor(diffHour / 24);
+  if (diffDay < 7) return `${diffDay} hari lalu`;
+  return formatTimestamp(ts);
+}
+
 async function renderHistoryList() {
   const history = await getHistory();
   els.historyCount.textContent = `Riwayat Generate (${history.length}/${HISTORY_MAX})`;
@@ -161,7 +205,7 @@ async function renderHistoryList() {
     meta.className = "meta";
 
     const metaText = document.createElement("span");
-    metaText.textContent = `${entry.format === "carousel" ? "Carousel" : "Reels/TikTok"} · ${formatTimestamp(entry.createdAt)}`;
+    metaText.textContent = `${FORMAT_LABELS[entry.format] || entry.format} · ${formatRelativeTime(entry.createdAt)}`;
 
     const deleteBtn = document.createElement("button");
     deleteBtn.className = "ghost small";
@@ -178,7 +222,11 @@ async function renderHistoryList() {
     item.appendChild(meta);
 
     item.addEventListener("click", () => {
-      showResult(entry.format, entry.sections, "historyView");
+      showResult(entry.format, entry.sections, "historyView", {
+        title: entry.articleTitle,
+        url: entry.articleUrl,
+        text: entry.articleText || "",
+      });
     });
 
     els.historyList.appendChild(item);
@@ -295,8 +343,67 @@ Judul: (judul singkat slide ini)
 (persis 5 hashtag dipisah spasi, campuran dari: #DeveloperIndonesia #AIForDeveloper #CareerDeveloper #ProgrammerIndonesia #TechMindset, sesuaikan dengan topik)
 `;
 
+const LINKEDIN_TEMPLATE = `${BASE_RULES}
+Khusus format LinkedIn Post: satu section [POST] berisi narasi lengkap yang mengalir, bukan dipisah per paragraf berlabel. Strukturnya tetap mengikuti alur Hook - Relate - Shift - Closing - CTA secara implisit di dalam narasi. Gaya semi-profesional tapi tetap aku-kamu, reflektif. Dilarang pakai bahasa LinkedIn corporate yang kaku ("Saya sangat senang mengumumkan...", "Excited to share...", dsb).
+
+[JUDUL]
+(4-8 kata, untuk referensi internal saja)
+
+[POST]
+(narasi lengkap 4-8 paragraf pendek, alur Hook-Relate-Shift-Closing-CTA menyatu jadi satu tulisan reflektif, insight di atas informasi, diakhiri ajakan follow yang spesifik & relevan dengan isi konten)
+
+[CAPTION]
+(1 kalimat ringkas untuk preview/notifikasi)
+
+(persis 5 hashtag dipisah spasi, campuran dari: #DeveloperIndonesia #AIForDeveloper #CareerDeveloper #ProgrammerIndonesia #TechMindset, sesuaikan dengan topik)
+`;
+
+const THREAD_TEMPLATE = `${BASE_RULES}
+Khusus format Thread (X/Twitter): pecah jadi beberapa section [TWEET 1] sampai [TWEET N] (N antara 6-8), masing-masing MAKSIMAL sekitar 250 karakter, berdiri sendiri tapi nyambung sebagai satu alur thread.
+
+[JUDUL]
+(4-8 kata, untuk referensi internal saja)
+
+[TWEET 1]
+(hook kuat, maksimal ~250 karakter, bikin orang lanjut baca thread)
+
+[TWEET 2]
+(relate, keresahan nyata developer terkait topik, maksimal ~250 karakter)
+
+[TWEET 3]
+(mulai shift, bongkar asumsi umum, maksimal ~250 karakter)
+
+[TWEET 4]
+(lanjutan shift, insight inti dari isi artikel, maksimal ~250 karakter)
+
+[TWEET 5]
+(lanjutan insight/bukti dari artikel kalau relevan, maksimal ~250 karakter, boleh dilewati kalau sudah cukup)
+
+[TWEET 6]
+(closing tajam dan quotable, maksimal ~250 karakter)
+
+[TWEET 7]
+(CTA follow yang spesifik & relevan dengan isi konten, maksimal ~250 karakter)
+
+(persis 5 hashtag dipisah spasi, campuran dari: #DeveloperIndonesia #AIForDeveloper #CareerDeveloper #ProgrammerIndonesia #TechMindset, sesuaikan dengan topik)
+`;
+
+const TEMPLATES = {
+  reels: REELS_TEMPLATE,
+  carousel: CAROUSEL_TEMPLATE,
+  linkedin: LINKEDIN_TEMPLATE,
+  thread: THREAD_TEMPLATE,
+};
+
+const FORMAT_LABELS = {
+  reels: "Reels/TikTok",
+  carousel: "Carousel",
+  linkedin: "LinkedIn Post",
+  thread: "Thread (X/Twitter)",
+};
+
 function buildMessages(format, article) {
-  const template = format === "carousel" ? CAROUSEL_TEMPLATE : REELS_TEMPLATE;
+  const template = TEMPLATES[format] || REELS_TEMPLATE;
   const userContent = `JUDUL ARTIKEL:
 ${article.title}
 
@@ -427,7 +534,7 @@ function parseSections(raw) {
 
 function renderSections(sections) {
   els.sections.innerHTML = "";
-  for (const s of sections) {
+  sections.forEach((s, idx) => {
     const card = document.createElement("div");
     card.className = "section-card";
 
@@ -437,34 +544,131 @@ function renderSections(sections) {
     const labelText = document.createElement("span");
     labelText.textContent = s.label;
 
-    const copyText = s.slideTitle ? `${s.slideTitle}\n${s.content}` : s.content;
-
     const copyBtn = document.createElement("button");
     copyBtn.className = "ghost small";
     copyBtn.textContent = "Copy";
     copyBtn.addEventListener("click", () => {
+      const current = resultState.sections[idx];
+      const copyText = current.slideTitle
+        ? `${current.slideTitle}\n${current.content}`
+        : current.content;
       navigator.clipboard.writeText(copyText);
       copyBtn.textContent = "Disalin!";
       setTimeout(() => (copyBtn.textContent = "Copy"), 1200);
     });
 
+    const regenBtn = document.createElement("button");
+    regenBtn.className = "ghost small";
+    regenBtn.textContent = "Regenerate";
+    regenBtn.addEventListener("click", () => regenerateSection(idx, card, regenBtn));
+
+    const actions = document.createElement("div");
+    actions.className = "label-actions";
+    actions.appendChild(copyBtn);
+    actions.appendChild(regenBtn);
+
     labelRow.appendChild(labelText);
-    labelRow.appendChild(copyBtn);
+    labelRow.appendChild(actions);
 
     card.appendChild(labelRow);
+
+    const body = document.createElement("div");
+    body.className = "section-body";
 
     if (s.slideTitle) {
       const titleEl = document.createElement("div");
       titleEl.className = "slide-title";
       titleEl.textContent = s.slideTitle;
-      card.appendChild(titleEl);
+      body.appendChild(titleEl);
     }
 
     const pre = document.createElement("pre");
     pre.textContent = s.content;
-    card.appendChild(pre);
+    body.appendChild(pre);
+
+    card.appendChild(body);
 
     els.sections.appendChild(card);
+  });
+}
+
+function buildRegeneratePrompt(format, article, sections, targetIndex) {
+  const template = TEMPLATES[format] || REELS_TEMPLATE;
+  const target = sections[targetIndex];
+
+  const context = sections
+    .map((s, i) => {
+      if (i === targetIndex) return null;
+      const body = s.slideTitle ? `Judul: ${s.slideTitle}\n${s.content}` : s.content;
+      return `[${s.label}]\n${body}`;
+    })
+    .filter(Boolean)
+    .join("\n\n");
+
+  const system = `${template}
+
+TUGAS KHUSUS: Regenerate HANYA section [${target.label}] dari pola di atas. Jangan keluarkan section lain.
+Gunakan section-section lain di bawah ini (yang sudah ada) sebagai referensi supaya section baru tetap nyambung secara logika dan gaya bahasa, terutama jaga koherensi SHIFT dengan RELATE dan CLOSING.
+WAJIB keluarkan jawaban HANYA satu section [${target.label}] itu saja, dengan format persis seperti pola di atas (termasuk baris "Judul: " kalau section ini pakai format slide), tanpa penjelasan lain di luar section itu.
+
+SECTION LAIN YANG SUDAH ADA (referensi, jangan diulang di jawabanmu):
+${context}`;
+
+  const userContent = `JUDUL ARTIKEL:
+${article.title}
+
+URL:
+${article.url}
+
+ISI ARTIKEL:
+${article.text}`;
+
+  return [
+    { role: "system", content: system },
+    { role: "user", content: userContent },
+  ];
+}
+
+async function regenerateSection(idx, cardEl, btn) {
+  if (!resultState.article) {
+    setStatus("Tidak ada konteks artikel untuk regenerate section ini.", true);
+    return;
+  }
+  const prevLabel = btn.textContent;
+  btn.disabled = true;
+  btn.textContent = "...";
+  cardEl.classList.add("regenerating");
+
+  try {
+    const messages = buildRegeneratePrompt(
+      resultState.format,
+      resultState.article,
+      resultState.sections,
+      idx
+    );
+    const raw = await callModel(messages);
+    const parsed = parseSections(raw);
+    if (parsed.length === 0) {
+      throw new Error("Gagal parsing hasil regenerate.");
+    }
+    const newSection = parsed[0];
+    resultState.sections[idx] = {
+      label: resultState.sections[idx].label,
+      slideTitle: newSection.slideTitle,
+      content: newSection.content,
+    };
+    renderSections(resultState.sections);
+  } catch (err) {
+    let errEl = cardEl.querySelector(".regen-error");
+    if (!errEl) {
+      errEl = document.createElement("div");
+      errEl.className = "regen-error";
+      cardEl.appendChild(errEl);
+    }
+    errEl.textContent = `Regenerate gagal: ${err.message || err}`;
+    btn.disabled = false;
+    btn.textContent = prevLabel;
+    cardEl.classList.remove("regenerating");
   }
 }
 
@@ -477,13 +681,15 @@ function getAllText(sections) {
     .join("\n\n");
 }
 
-function showResult(format, sections, origin) {
+let resultState = { format: "reels", article: null, sections: [] };
+
+function showResult(format, sections, origin, article) {
   resultOrigin = origin;
-  els.resultTitle.textContent =
-    format === "carousel" ? "Hasil · Carousel" : "Hasil · Reels/TikTok";
-  renderSections(sections);
+  resultState = { format, article: article || null, sections };
+  els.resultTitle.textContent = `Hasil · ${FORMAT_LABELS[format] || format}`;
+  renderSections(resultState.sections);
   els.copyAllBtn.onclick = () => {
-    navigator.clipboard.writeText(getAllText(sections));
+    navigator.clipboard.writeText(getAllText(resultState.sections));
     els.copyAllBtn.textContent = "Disalin!";
     setTimeout(() => (els.copyAllBtn.textContent = "Copy Semua"), 1200);
   };
@@ -511,12 +717,13 @@ els.generateBtn.addEventListener("click", async () => {
       throw new Error("Tidak bisa parsing hasil. Coba generate ulang.");
     }
 
-    showResult(format, sections, "formView");
+    showResult(format, sections, "formView", article);
     await saveHistoryEntry({
       id: `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
       format,
       articleTitle: article.title,
       articleUrl: article.url,
+      articleText: article.text,
       sections,
       createdAt: Date.now(),
     });

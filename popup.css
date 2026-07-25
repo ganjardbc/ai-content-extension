@@ -212,6 +212,21 @@ button.primary:disabled:hover { background: #d97757; }
   align-items: center;
 }
 
+.label-actions {
+  display: flex;
+  gap: 4px;
+}
+
+.section-card.regenerating {
+  opacity: 0.6;
+}
+
+.regen-error {
+  margin-top: 6px;
+  font-size: 11px;
+  color: #c0392b;
+}
+
 .section-card pre {
   white-space: pre-wrap;
   font-family: inherit;
@@ -243,6 +258,15 @@ button.primary:disabled:hover { background: #d97757; }
   font-weight: 600;
   border-radius: 6px;
   padding: 7px 10px;
+}
+
+#formatTabs {
+  flex-wrap: wrap;
+}
+#formatTabs .tab {
+  flex: 1 1 45%;
+  font-size: 11px;
+  padding: 7px 4px;
 }
 .tabs .tab:hover { background: #e0e0e0; }
 .tabs .tab.active {
